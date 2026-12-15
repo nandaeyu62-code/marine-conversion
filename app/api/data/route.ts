@@ -1,0 +1,18 @@
+import { database, sameOrigin } from '../../storage';
+import { admin } from '../../auth';
+import { fields,kinds,states } from '../../fields';
+export const dynamic='force-dynamic';
+const json=(v:any,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
+export async function GET(req:Request){try{const db=database();const isAdmin=await admin();const scope=new URL(req.url).searchParams.get('scope');if(scope==='admin'&&!isAdmin)return json({error:'관리자 계정으로 로그인해 주세요.'},403);const rows=db.prepare('SELECT * FROM listings ORDER BY created DESC').all();const config=db.prepare('SELECT data FROM settings WHERE id=?').get('site') as {data:string}|undefined;const result:any={listings:rows.map((r:any)=>({id:r.id,...JSON.parse(r.data)})),settings:config?JSON.parse(config.data):{phone:'055-365-7369'},isAdmin};if(scope==='admin'){const qs=db.prepare('SELECT * FROM inquiries ORDER BY created DESC').all();result.inquiries=qs.map((r:any)=>({id:r.id,created:r.created,status:r.status,...JSON.parse(r.data)}));}return json(result)}catch{return json({error:'정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'},503)}}
+export async function POST(req:Request){try{
+ if(!sameOrigin(req))return json({error:'허용되지 않은 요청입니다.'},403);
+ if(Number(req.headers.get('content-length')||0)>50000)return json({error:'입력이 너무 깁니다.'},413);const raw=await req.text();if(raw.length>50000)return json({error:'입력이 너무 깁니다.'},413);const b=JSON.parse(raw);const db=database();const clean=(v:any,max=3000)=>typeof v==='string'?v.trim().slice(0,max):'';
+ if(b.action==='inquiry'){const d=b.data||{};if(d.website)return json({ok:true});if(!['구매의뢰','판매의뢰','어선 리뉴얼','FRP 협력제안','일반 상담'].includes(d.kind)||!clean(d.name,60)||!/^0[0-9\- ]{8,14}$/.test(d.phone||'')||!clean(d.message)||d.consent!==true)return json({error:'이름, 연락처, 내용과 개인정보 동의를 확인해 주세요.'},400);const id=crypto.randomUUID();db.prepare('INSERT INTO inquiries (id,data,created,status) VALUES (?,?,?,?)').run(id,JSON.stringify({kind:d.kind,name:clean(d.name,60),phone:clean(d.phone,20),message:clean(d.message),consent:true}),new Date().toISOString(),'새 문의');return json({ok:true,id})}
+ if(!await admin())return json({error:'관리자 권한이 필요합니다.'},403);
+ if(b.action==='saveListing'){const d=b.data||{};const out:any={};for(const [k] of fields)out[k]=clean(d[k]);if(!out.number||!kinds.includes(out.type)||!states.includes(d.status))return json({error:'매물번호, 어선 종류, 거래 상태를 확인해 주세요.'},400);out.status=d.status;out.photos=Array.isArray(d.photos)?d.photos.filter((s:any)=>typeof s==='string'&&/^\/api\/photos\/[a-f0-9-]+\.(jpg|png|webp)$/.test(s)).slice(0,12):[];const id=clean(b.id,80)||crypto.randomUUID();db.prepare('INSERT INTO listings (id,data,created) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id,JSON.stringify(out),new Date().toISOString());return json({ok:true,id})}
+ if(b.action==='deleteListing'){db.prepare('DELETE FROM listings WHERE id=?').run(clean(b.id,80));return json({ok:true})}
+ if(b.action==='settings'){const phone=clean(b.phone,20);if(!/^0[0-9\- ]{8,14}$/.test(phone))return json({error:'전화번호 형식을 확인해 주세요.'},400);db.prepare('INSERT INTO settings (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run('site',JSON.stringify({phone}));return json({ok:true})}
+ if(b.action==='inquiryStatus'){if(!['새 문의','확인중','완료'].includes(b.status))return json({error:'상태 오류'},400);db.prepare('UPDATE inquiries SET status=? WHERE id=?').run(b.status,clean(b.id,80));return json({ok:true})}
+ if(b.action==='deleteInquiry'){db.prepare('DELETE FROM inquiries WHERE id=?').run(clean(b.id,80));return json({ok:true})}
+ return json({error:'잘못된 요청입니다.'},400);
+ }catch{return json({error:'저장하지 못했습니다. 다시 시도해 주세요.'},500)}}
