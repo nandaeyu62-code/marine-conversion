@@ -1,25 +1,44 @@
-'use client';
-import {useEffect,useState,useRef} from 'react';
-import {fields,kinds} from './fields';
-const nav=[['about','회사소개'],['market','어선 매물정보'],['request','어선 매매의뢰'],['renewal','어선 리뉴얼'],['recycling','FRP 자원순환'],['contact','고객센터']];
-export default function Home(){
- const [data,setData]=useState<any>({listings:[],settings:{phone:'055-365-7369'}}),[error,setError]=useState(''),[loading,setLoading]=useState(true),[category,setCategory]=useState('전체'),[query,setQuery]=useState(''),[selected,setSelected]=useState<any>(null),[menu,setMenu]=useState(false),[kind,setKind]=useState('구매의뢰'),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- async function load(){setLoading(true);setError('');try{const r=await fetch('/api/data');const d:any=await r.json();if(!r.ok)throw Error(d.error);setData(d)}catch(e:any){setError(e.message)}finally{setLoading(false)}}useEffect(()=>{load()},[]);
- function request(k:string){setKind(k);document.getElementById('request')?.scrollIntoView({behavior:'smooth'})}
- async function submit(e:any){e.preventDefault();setBusy(true);setNotice('');const form=e.currentTarget;const f=new FormData(form);try{const r=await fetch('/api/data',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'inquiry',data:{kind,name:f.get('name'),phone:f.get('phone'),message:f.get('message'),website:f.get('website'),consent:f.get('consent')==='on'}})});const d:any=await r.json();if(!r.ok)throw Error(d.error);setNotice('상담 준비 요청이 접수되었습니다. 남겨주신 연락처로 안내드리겠습니다.');form.reset()}catch(e:any){setNotice(e.message)}finally{setBusy(false)}}
- const dialogRef=useRef<HTMLDialogElement>(null);
- useEffect(()=>{if(selected){dialogRef.current?.showModal();const previous=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=previous}}},[selected]);
- const list=data.listings.filter((l:any)=>(category==='전체'||l.type===category)&&[l.number,l.type,l.location,l.port,l.engine,l.tonnage].join(' ').toLowerCase().includes(query.toLowerCase()));
- return <><div className="prelaunch">해양수산부 등록을 완료했으며, 현재 사무실 오픈을 준비하고 있습니다.</div><header><a className="brand" href="#home"><span className="brandmark">M<span>≈</span></span><span>마린컨버전<small>MARINE CONVERSION</small><small className="brand-registration">해양수산부 공식 등록업체</small></span></a><button className="menu-toggle" aria-expanded={menu} onClick={()=>setMenu(!menu)}>메뉴 {menu?'닫기':'열기'}</button><nav className={menu?'open':''}>{nav.map(([id,label])=><a key={id} href={'#'+id} onClick={()=>setMenu(false)}>{label}</a>)}</nav><a className="header-call" href={'tel:'+data.settings.phone.replace(/\D/g,'')}>전화 상담</a></header>
- <main id="home"><section className="hero"><div className="hero-copy"><span className="eyebrow">중고어선 매매 전문 브랜드</span><h1>어선의 가치를<br/><em>연결하다.</em></h1><p className="hero-sub">어선 매매 · 복원 · 자원순환</p><p>어선의 새로운 시작부터<br/>바다의 지속 가능한 미래까지.</p><div className="actions"><a className="button light" href="#market">어선 매물보기</a><button className="button outline" onClick={()=>request('판매의뢰')}>어선 판매의뢰</button></div><div className="hero-foot"><span>MARINE CONVERSION</span><span>부산 · 경남 · 울산</span></div></div><div className="hero-image"><img src="/images/harbor.jpg" alt="국내 어항에 정박한 어선들의 항공 전경"/><div className="photo-caption">바다에서 이어지는 새로운 가능성</div></div></section>
- <div className="intro-strip"><strong>어선의 오늘과<br/>바다의 내일을 잇습니다.</strong><p>거래를 준비하는 순간부터 복원과 재사용까지.<br/>마린컨버전은 어선의 다음 가치를 함께 찾습니다.</p><span>FISHING BOATS.<br/>NEW POSSIBILITIES.</span></div>
- <section id="market" className="section"><div className="section-heading"><div><span className="eyebrow">FISHING BOAT MARKET</span><h2>어선 매물정보</h2></div><p>필요한 어선을, 더 쉽고 명확하게.<br/>종류와 지역으로 정보를 찾아보세요.</p></div><div className="market-tools"><div className="tabs" aria-label="어선 종류">{['전체',...kinds].map(k=><button key={k} aria-pressed={category===k} className={category===k?'active':''} onClick={()=>setCategory(k)}>{k}</button>)}</div><label className="search"><span className="sr-only">매물 검색</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="매물번호, 지역, 톤수 검색"/><span aria-hidden>⌕</span></label></div><div className="results-meta"><span>전체 <b>{list.length}</b>건</span><span>등록 정보는 상담 시 다시 확인해 주세요.</span></div>{loading?<div className="empty">매물 정보를 불러오는 중입니다.</div>:error?<div className="empty"><p>{error}</p><button onClick={load}>다시 불러오기</button></div>:list.length?<div className="list-grid">{list.map((l:any)=><button key={l.id} className="listing" onClick={()=>setSelected(l)}>{l.photos?.[0]?<img src={l.photos[0]} alt={l.type+' 대표사진'}/>:<div className="no-photo">사진 등록 준비 중</div>}<div className="listing-body"><span className="badge">{l.status}</span><h3>{l.type} {l.tonnage&&l.tonnage+'톤'}</h3><p>{l.location||'위치 확인 필요'} · {l.year?l.year+'년 건조':'건조연도 확인 필요'}</p><strong>{l.price||'가격 확인 필요'}</strong><small>매물번호 {l.number}</small></div></button>)}</div>:<div className="empty"><span className="empty-wave">≈</span><h3>{query||category!=='전체'?'검색 조건에 맞는 매물이 없습니다.':'첫 번째 어선 정보를 준비하고 있습니다.'}</h3><p>현재 사업 준비 단계입니다.<br/>찾으시는 어선이나 판매 예정 어선의 정보를 남겨주세요.</p><button className="button green" onClick={()=>request('구매의뢰')}>구매 희망조건 남기기</button></div>}<p className="fineprint">어업허가 승계 가능 여부, 검사 및 권리관계는 확인된 자료를 바탕으로 별도 검토합니다.</p></section>
- <section id="request" className="request-section section"><div><span className="eyebrow">LET’S FIND YOUR NEXT VOYAGE</span><h2>새로운 시작,<br/>함께 준비합니다.</h2><p>구매할 어선을 찾고 계신가요?<br/>보유한 어선의 새로운 주인을 찾고 계신가요?</p><div className="request-types"><button onClick={()=>setKind('구매의뢰')} className={kind==='구매의뢰'?'chosen':''}><strong>어선 구매의뢰</strong><span>희망 톤수 · 지역 · 예산을 알려주세요.</span></button><button onClick={()=>setKind('판매의뢰')} className={kind==='판매의뢰'?'chosen':''}><strong>어선 판매의뢰</strong><span>보유 어선의 기본 정보를 남겨주세요.</span></button></div><p className="fineprint">지금은 사업 준비를 위한 사전 상담 요청만 접수합니다.<br/>거래 계약 및 중개 영업은 진행하지 않습니다.</p></div><form className="inquiry-form" onSubmit={submit}><h3>상담 준비 요청</h3><label>상담 분야<select value={kind} onChange={e=>setKind(e.target.value)}>{['구매의뢰','판매의뢰','어선 리뉴얼','FRP 협력제안','일반 상담'].map(k=><option key={k}>{k}</option>)}</select></label><div className="form-row"><label>이름<input name="name" required maxLength={60} autoComplete="name" placeholder="성함"/></label><label>연락처<input name="phone" required type="tel" pattern="0[0-9\- ]{8,14}" maxLength={16} autoComplete="tel" placeholder="010-0000-0000"/></label></div><label>상담 내용<textarea name="message" required maxLength={3000} rows={4} placeholder="어선 종류, 톤수, 지역 등 상담하실 내용을 적어주세요."/></label><label className="honeypot" aria-hidden>웹사이트<input name="website" tabIndex={-1} autoComplete="off"/></label><details><summary>개인정보 수집·이용 안내</summary><p>마린컨버전은 상담 안내를 위해 이름, 연락처, 상담 내용을 수집합니다. 상담 종료 후 90일 이내 삭제합니다. 동의를 거부할 수 있으나 온라인 상담 요청은 제한됩니다. 삭제 요청은 상담 전화로 문의해 주세요.</p></details><label className="check"><input type="checkbox" name="consent" required/>개인정보 수집·이용에 동의합니다. (필수)</label><button className="button green wide" disabled={busy}>{busy?'접수 중…':'상담 준비 요청하기'}</button><p role="status">{notice}</p></form></section>
- <section id="renewal" className="section renewal"><div><span className="eyebrow">RENEW THE VALUE</span><h2>다시 바다로,<br/>어선의 새로운 시작.</h2><p>익숙한 어선에 새로운 가능성을.<br/>노후 어선의 상태를 살피고 도색·수리·복원 분야와<br/>연계하는 사업을 준비하고 있습니다.</p><button className="button green" onClick={()=>request('어선 리뉴얼')}>리뉴얼 상담 요청</button></div><div className="service-list">{[['도색','선체 외관 및 도장 상태 확인'],['수리','선체·장비 상태와 정비 필요사항 검토'],['복원','노후 어선의 재사용 가능성 상담']].map(([a,b])=><article key={a}><span className="service-icon">≈</span><div><h3>어선 {a}</h3><p>{b}</p></div></article>)}<p className="fineprint">작업 범위와 가능 여부는 선박 상태 및 협력업체 확인 후 안내합니다.</p></div></section>
- <section id="recycling" className="recycling"><div className="recycle-photo"><img src="/images/single-fishing-boat.png" alt="잔잔한 바다 위 어선 한 척을 표현한 사업 소개용 AI 이미지" loading="lazy"/><span className="recycle-caption">사업 소개용 AI 이미지</span></div><div className="recycle-copy"><span className="eyebrow">MARINE RECYCLING</span><span className="stage">연구 및 사업화 준비 단계</span><h2>쓰임을 다한 어선에서<br/>새로운 자원으로.</h2><p>FRP 폐어선의 재생 및 자원화는<br/>마린컨버전이 지향하는 궁극적인 사업 목표입니다.</p><ul><li>FRP 폐어선 재활용 연구 및 처리 실태 조사</li><li>재생 소재 개발 가능성 및 원료 공급망 검토</li><li>연구기관·전문기업과의 기술 및 사업 협력</li><li>노후 어선·폐어선 발생 정보 접수</li></ul><p className="fineprint">현재 폐어선 수거 및 처리시설을 운영하지 않습니다.</p><button className="button light" onClick={()=>request('FRP 협력제안')}>기술·사업 협력제안</button></div></section>
- <section id="about" className="section about"><span className="eyebrow">ABOUT MARINE CONVERSION</span><div className="about-columns"><h2>어선의 거래에서 복원,<br/>그리고 자원순환까지.</h2><div><p>마린컨버전은 어선의 새로운 가치를 연결하는 해양 전문 브랜드입니다.</p><p>중고어선 매매 및 중개를 중심으로 노후 어선의 도색, 수리, 복원 분야를 연계하고, 어선의 효율적인 재사용과 지속 가능한 활용을 지향합니다.</p><p>장기적으로는 수명을 다한 FRP 폐어선의 재생 및 자원화를 통해 해양환경 보호와 자원순환 산업 발전에 기여하고자 합니다.</p><p>마린컨버전이 새로운 가능성을 만들어 나가겠습니다.</p></div></div><div className="roadmap">{['중고어선 매매','어민·조선소 네트워크','어선 수리·복원','폐어선 발생 정보','FRP 재생·자원화'].map(title=><article key={title}><h3>{title}</h3></article>)}</div><div className="region"><strong>부산 · 경남 · 울산에서 시작합니다.</strong><span>장기적으로 전국 연안지역으로 연결을 넓혀갑니다.</span></div></section>
- <section id="contact" className="contact"><div><span className="eyebrow">CONTACT US</span><h2>바다의 다음 가능성,<br/>함께 이야기해요.</h2><p>어선 정보, 리뉴얼 상담, 사업 협력제안을 기다립니다.</p></div><div className="office-contact"><span>사무실 전화</span><a className="phone" href={'tel:'+data.settings.phone.replace(/\D/g,'')}>{data.settings.phone}</a><address className="office-details"><span><b>주소</b> 경남 양산시 평산10길 15</span><span><b>팩스</b> 0508-911-7369</span><span><b>이메일</b> <a href="mailto:psy7788@nate.com">psy7788@nate.com</a></span></address><button className="text-button" onClick={()=>request('일반 상담')}>온라인 상담 요청</button></div></section></main>
- <footer><a className="brand" href="#home"><span className="brandmark">M<span>≈</span></span><span>마린컨버전<small>MARINE CONVERSION</small><small className="brand-registration">해양수산부 공식 등록업체</small></span></a><p>어선 매매 · 복원 · 자원순환<br/>주소: 경남 양산시 평산10길 15<br/>전화: <a href={'tel:'+data.settings.phone.replace(/\D/g,'')}>{data.settings.phone}</a> · 팩스: 0508-911-7369<br/>이메일: <a href="mailto:psy7788@nate.com">psy7788@nate.com</a><br/><small>Copyright © Marine Conversion. All rights reserved.</small></p><a href="/admin">관리자</a></footer><div className="mobile-bar"><a href={'tel:'+data.settings.phone.replace(/\D/g,'')}>전화 상담</a><button onClick={()=>request('일반 상담')}>상담 요청</button></div>
- {selected&&<dialog className="modal" ref={dialogRef} aria-label="어선 상세정보" onCancel={()=>setSelected(null)}><div className="modal-top"><h2>{selected.type} 상세정보</h2><button onClick={()=>setSelected(null)} autoFocus>닫기</button></div><p className="badge">{selected.status}</p><div className="gallery">{selected.photos?.map((src:string,i:number)=><img key={src} src={src} alt={'어선 사진 '+(i+1)}/>)}</div><dl>{fields.map(([k,label])=><div key={k}><dt>{label}</dt><dd>{selected[k]||'확인 필요'}</dd></div>)}</dl><p>어업허가 승계 등 확인되지 않은 사항은 별도 확인이 필요합니다.</p><button className="button green" onClick={()=>{setSelected(null);request('구매의뢰')}}>이 어선 상담 요청</button></dialog>}
- </>
+import type { Metadata } from 'next';
+import Home from './Home';
+import { siteName, siteUrl } from './site';
+
+const title = '마린컨버전 | 부산·경남·울산 중고어선 매매·리뉴얼';
+const description = '마린컨버전에서 중고어선 매물과 구매·판매 사전 상담 방법을 확인하세요. 경남 양산 사무실 오픈을 준비하며 어선 도색·수리·복원과 FRP 자원순환 사업을 소개합니다.';
+const google = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+const naver = process.env.NAVER_SITE_VERIFICATION?.trim();
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title, description,
+  alternates: { canonical: siteUrl },
+  robots: { index: true, follow: true },
+  verification: {
+    ...(google && { google }),
+    ...(naver && { other: { 'naver-site-verification': naver } }),
+  },
+  openGraph: {
+    title, description, siteName, url: siteUrl,
+    locale: 'ko_KR', type: 'website',
+    images: [{ url: '/images/harbor.jpg', alt: '국내 어항에 정박한 어선들' }],
+  },
+};
+
+const schema = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', name: siteName, alternateName: 'Marine Conversion',
+      url: siteUrl, inLanguage: 'ko-KR', publisher: { '@id': siteUrl + '#organization' } },
+    { '@type': 'Organization', '@id': siteUrl + '#organization',
+      name: siteName, alternateName: 'Marine Conversion', url: siteUrl,
+      email: 'psy7788@nate.com', faxNumber: '+82-508-911-7369',
+      address: { '@type': 'PostalAddress', addressCountry: 'KR', addressRegion: '경상남도',
+        addressLocality: '양산시', streetAddress: '평산10길 15' } },
+  ],
+};
+
+export default function Page() {
+  return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
+    <Home />
+  </>;
 }
