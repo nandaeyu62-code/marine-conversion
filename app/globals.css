@@ -20,3 +20,7 @@
 .brand .brand-registration{font-size:.8125rem;font-weight:500;letter-spacing:0;line-height:1.5;margin-top:5px;color:var(--green)}
 
 .office-contact{min-width:0}.office-details{font-style:normal;font-size:1rem;line-height:1.8;margin:16px 0 8px}.office-details>span{display:block}.office-details b{font-weight:500;margin-right:8px}.office-details a,footer p a{overflow-wrap:anywhere}.office-details a:hover,footer p a:hover{text-decoration:underline}
+
+footer p{line-height:1.85;word-break:keep-all;overflow-wrap:anywhere}
+footer p span{display:inline-block}
+footer p .owner-phone{display:inline-flex;align-items:center;min-height:44px;font-size:16px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
